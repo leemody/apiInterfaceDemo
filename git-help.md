@@ -54,3 +54,13 @@
     
     # 或者强制推送（谨慎使用，会覆盖远程内容）
     git push -f origin master
+
+## "拣选"或"摘取"
+    # 1. 查看提交历史，找到目标 commit 的哈希值
+    git log --oneline
+    
+    # 2. 切换到想要放入这个提交的目标分支
+    git checkout main
+    
+    # 3. 执行 cherry-pick
+    git cherry-pick a1b2c3d
