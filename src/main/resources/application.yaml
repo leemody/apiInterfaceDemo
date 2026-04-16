@@ -8,14 +8,9 @@ server:
 springdoc:
   api-docs:
     path: /v3/api-docs
-#  swagger-ui:
-#    path: /swagger-ui.html
-#    tags-sorter: alpha
-#    operations-sorter: alpha
-#    default-model-expand-depth: 10 #默认展开模型的层级深度（设置为较大值可展开更多）
-#    default-model-rendering: example #以示例形式渲染模型，更直观
-knife4j:
-  enable: true
-  setting:
-    language: zh_cn
-    swagger-model-name: 实体类列
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+    default-model-expand-depth: 10
+    default-model-rendering: example
