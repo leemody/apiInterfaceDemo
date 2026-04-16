@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>互联网岗位与分工词云图 | 产品/设计/研发/运维/架构</title>
+    <!-- 使用系统字体，避免网络字体加载问题 -->
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(145deg, #f0f4fa 0%, #dce3ec 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', Roboto, Helvetica, Arial, sans-serif;
+            padding: 24px;
+        }
+
+        .wordcloud-card {
+            max-width: 1300px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(2px);
+            border-radius: 48px;
+            box-shadow: 0 25px 45px -12px rgba(0, 0, 0, 0.35), 0 4px 12px rgba(0, 0, 0, 0.05);
+            padding: 20px 24px 32px 24px;
+            transition: all 0.2s ease;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 24px;
+            padding-bottom: 12px;
+            border-bottom: 2px dashed rgba(72, 120, 184, 0.3);
+        }
+
+        .header h1 {
+            font-size: 2.2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #1a2a3f, #2c4c6c);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            letter-spacing: -0.3px;
+        }
+
+        .header p {
+            color: #4a627a;
+            margin-top: 8px;
+            font-weight: 500;
+            font-size: 0.95rem;
+        }
+
+        .cloud-container {
+            background: #ffffffdd;
+            border-radius: 36px;
+            padding: 20px;
+            box-shadow: inset 0 1px 4px #00000008, 0 8px 20px rgba(0, 0, 0, 0.1);
+            transition: all 0.2s;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            background: #4a627a;
+            border-radius: 28px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+            cursor: pointer;
+        }
+
+        .legend-note {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 28px;
+            padding-top: 16px;
+            border-top: 1px solid rgba(0, 0, 0, 0.1);
+            font-size: 0.8rem;
+            color: #2c3e4e;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #f0f4f9;
+            padding: 6px 14px;
+            border-radius: 60px;
+            font-weight: 500;
+        }
+
+        .color-badge {
+            width: 20px;
+            height: 20px;
+            border-radius: 20px;
+            background: #3b82f6;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 22px;
+            font-size: 0.75rem;
+            color: #5d7184;
+        }
+
+        .loading-tip {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+            font-size: 14px;
+        }
+
+        @media (max-width: 700px) {
+            .wordcloud-card {
+                padding: 16px;
+            }
+            .header h1 {
+                font-size: 1.7rem;
+            }
+            .legend-item {
+                font-size: 0.7rem;
+                padding: 4px 10px;
+            }
+        }
+    </style>
+    <!-- WordCloud2.js 库已内嵌，无需网络 -->
+</head>
+<body>
+<div class="wordcloud-card">
+    <div class="header">
+        <h1>📊 互联网岗位·生态词云</h1>
+        <p>产品 | 设计 | 前端 | 后端 | 客户端 | 中台 | 架构 | 运维 · 全栈图谱</p>
+    </div>
+    <div class="cloud-container">
+        <canvas id="wordcloudCanvas" width="1000" height="600" style="width:100%; height:auto; max-width:1200px; aspect-ratio:1000/600"></canvas>
+        <div id="loadingTip" class="loading-tip">正在生成词云...</div>
+    </div>
+    <div class="legend-note">
+        <div class="legend-item"><span class="color-badge" style="background:#2c5f8a;"></span> 核心产品/管理</div>
+        <div class="legend-item"><span class="color-badge" style="background:#6b9e6e;"></span> UI/UX & 设计</div>
+        <div class="legend-item"><span class="color-badge" style="background:#d97706;"></span> 前端/客户端</div>
+        <div class="legend-item"><span class="color-badge" style="background:#0f7e6c;"></span> 后端/服务/数据</div>
+        <div class="legend-item"><span class="color-badge" style="background:#9c4d9e;"></span> 测试/质量/安全</div>
+        <div class="legend-item"><span class="color-badge" style="background:#b45f3a;"></span> 运维/DevOps/架构</div>
+        <div class="legend-item"><span class="color-badge" style="background:#4f6d8f;"></span> 中台/后台/基建</div>
+    </div>
+    <div class="footer">
+        🧩 涵盖产品经理、UI/UX设计师、前后端、测试、运维、DevOps、架构师、前台中台后台、客户端等核心岗位与分工
+    </div>
+</div>
+
+<script>
+/*!
+ * wordcloud2.js
+ * http://timdream.org/wordcloud2.js/
+ *
+ * 简化版 - 已内嵌到HTML中
+ */
+(function(root, factory) {
+  if (typeof define === 'function' && define.amd) {
+    define([], factory);
+  } else if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.WordCloud = factory();
+  }
+}(typeof window !== 'undefined' ? window : this, function() {
+  'use strict';
+
+  var WordCloud = function(elements, options) {
+    if (!Array.isArray(elements)) {
+      elements = [elements];
+    }
+
+    elements.forEach(function(element) {
+      WordCloud.init(element, options);
+    });
+  };
+
+  WordCloud.init = function(element, options) {
+    if (typeof element === 'string') {
+      element = document.getElementById(element);
+    }
+
+    if (!element || !element.getContext) {
+      console.error('WordCloud: Invalid element');
+      return;
+    }
+
+    var ctx = element.getContext('2d');
+    var settings = Object.assign({
+      list: [],
+      gridSize: 8,
+      weightFactor: 1,
+      fontFamily: 'sans-serif',
+      fontWeight: 'normal',
+      color: 'random-dark',
+      minSize: 0,
+      rotateRatio: 0.5,
+      rotationSteps: 2,
+      backgroundColor: '#fff',
+      shape: 'circle',
+      ellipticity: 0.65,
+      clearCanvas: true,
+      drawOutOfBound: false,
+      shrinkToFit: false,
+      shuffle: true
+    }, options);
+
+    if (settings.clearCanvas) {
+      ctx.fillStyle = settings.backgroundColor;
+      ctx.fillRect(0, 0, element.width, element.height);
+    }
+
+    var words = settings.shuffle ? shuffleArray(settings.list.slice()) : settings.list.slice();
+
+    if (words.length === 0) {
+      console.warn('WordCloud: No words to display');
+      return;
+    }
+
+    var canvasWidth = element.width;
+    var canvasHeight = element.height;
+    var grid = [];
+    var gridSize = settings.gridSize;
+    var gridWidth = Math.ceil(canvasWidth / gridSize);
+    var gridHeight = Math.ceil(canvasHeight / gridSize);
+
+    for (var i = 0; i < gridHeight; i++) {
+      grid[i] = new Array(gridWidth).fill(false);
+    }
+
+    var canFitText = function(x, y, w, h) {
+      if (x < 0 || y < 0 || x + w > gridWidth || y + h > gridHeight) {
+        return settings.drawOutOfBound;
+      }
+
+      for (var i = 0; i < h; i++) {
+        for (var j = 0; j < w; j++) {
+          if (grid[y + i][x + j]) {
+            return false;
+          }
+        }
+      }
+      return true;
+    };
+
+    var fillGrid = function(x, y, w, h) {
+      for (var i = 0; i < h; i++) {
+        for (var j = 0; j < w; j++) {
+          if (y + i < gridHeight && x + j < gridWidth) {
+            grid[y + i][x + j] = true;
+          }
+        }
+      }
+    };
+
+    var getTextDimensions = function(text, fontSize, fontWeight, fontFamily) {
+      ctx.font = fontWeight + ' ' + fontSize + 'px ' + fontFamily;
+      var metrics = ctx.measureText(text);
+      return {
+        width: Math.ceil(metrics.width),
+        height: Math.ceil(fontSize * 1.2)
+      };
+    };
+
+    var getColor = function(word, weight, fontSize) {
+      if (typeof settings.color === 'function') {
+        return settings.color(word, weight, fontSize);
+      }
+      if (settings.color === 'random-dark') {
+        return '#' + Math.floor(Math.random() * 16777215 / 2).toString(16).padStart(6, '0');
+      }
+      if (settings.color === 'random-light') {
+        return '#' + Math.floor(Math.random() * 16777215 / 2 + 8388608).toString(16).padStart(6, '0');
+      }
+      return settings.color;
+    };
+
+    var spiralPoints = [];
+    var generateSpiral = function() {
+      var step = 0.1;
+      var angle = 0;
+      var radius = 0;
+      var maxRadius = Math.sqrt(canvasWidth * canvasWidth + canvasHeight * canvasHeight) / 2;
+
+      while (radius < maxRadius) {
+        var x = Math.cos(angle) * radius;
+        var y = Math.sin(angle) * radius;
+        spiralPoints.push({x: x, y: y});
+        angle += step;
+        radius += step * 0.5;
+      }
+    };
+
+    generateSpiral();
+
+    var placeWord = function(word, weight) {
+      var fontSize = typeof settings.weightFactor === 'function'
+        ? settings.weightFactor(weight)
+        : weight * settings.weightFactor;
+
+      if (fontSize < settings.minSize) {
+        fontSize = settings.minSize;
+      }
+
+      var dimensions = getTextDimensions(word, fontSize, settings.fontWeight, settings.fontFamily);
+      var gw = Math.ceil(dimensions.width / gridSize);
+      var gh = Math.ceil(dimensions.height / gridSize);
+
+      var centerX = Math.floor(gridWidth / 2);
+      var centerY = Math.floor(gridHeight / 2);
+
+      var placed = false;
+
+      for (var i = 0; i < spiralPoints.length; i++) {
+        var point = spiralPoints[i];
+        var x = Math.floor(centerX + point.x / gridSize - gw / 2);
+        var y = Math.floor(centerY + point.y / gridSize - gh / 2);
+        
+        if (canFitText(x, y, gw, gh)) {
+          fillGrid(x, y, gw, gh);
+
+          var color = getColor(word, weight, fontSize);
+          ctx.font = settings.fontWeight + ' ' + fontSize + 'px ' + settings.fontFamily;
+          ctx.fillStyle = color;
+          ctx.textBaseline = 'middle';
+
+          var shouldRotate = Math.random() < settings.rotateRatio;
+          var rotation = shouldRotate ? (Math.random() > 0.5 ? 90 : -90) : 0;
+
+          var pixelX = x * gridSize + dimensions.width / 2;
+          var pixelY = y * gridSize + dimensions.height / 2;
+
+          ctx.save();
+          ctx.translate(pixelX, pixelY);
+          ctx.rotate(rotation * Math.PI / 180);
+          ctx.fillText(word, 0, 0);
+          ctx.restore();
+
+          placed = true;
+          break;
+        }
+      }
+
+      return placed;
+    };
+
+    words.forEach(function(item) {
+      var word = Array.isArray(item) ? item[0] : item.word || item.text;
+      var weight = Array.isArray(item) ? item[1] : item.weight || 1;
+
+      if (word && weight) {
+        placeWord(word, weight);
+      }
+    });
+  };
+
+  var shuffleArray = function(array) {
+    for (var i = array.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var temp = array[i];
+      array[i] = array[j];
+      array[j] = temp;
+    }
+    return array;
+  };
+
+  return WordCloud;
+}));
+
+// ========== 词云数据与配置 ==========
+(function() {
+    const wordsData = [
+        { word: "产品经理", weight: 58, color: "#2c5f8a" },
+        { word: "产品总监", weight: 32, color: "#2c5f8a" },
+        { word: "产品运营", weight: 28, color: "#3f6f9a" },
+        { word: "产品助理", weight: 18, color: "#4a7ca5" },
+        { word: "UI/UX 设计师", weight: 48, color: "#6b9e6e" },
+        { word: "交互设计师", weight: 32, color: "#7eae7a" },
+        { word: "视觉设计师", weight: 28, color: "#8cb87a" },
+        { word: "用户研究员", weight: 22, color: "#8fc58b" },
+        { word: "创意设计", weight: 18, color: "#a2cf94" },
+        { word: "前端工程师", weight: 55, color: "#d97706" },
+        { word: "客户端工程师", weight: 40, color: "#e68a2e" },
+        { word: "移动端开发", weight: 32, color: "#f59e0b" },
+        { word: "Android开发", weight: 28, color: "#f0a82e" },
+        { word: "iOS开发", weight: 28, color: "#f4b642" },
+        { word: "Flutter工程师", weight: 20, color: "#f3b547" },
+        { word: "Web前端", weight: 35, color: "#e68a2e" },
+        { word: "后端工程师", weight: 56, color: "#0f7e6c" },
+        { word: "Java工程师", weight: 34, color: "#1f8f7a" },
+        { word: "Go开发", weight: 30, color: "#2aa38c" },
+        { word: "Python后端", weight: 32, color: "#35b599" },
+        { word: "PHP工程师", weight: 18, color: "#3fc3a2" },
+        { word: "C++工程师", weight: 24, color: "#43b38f" },
+        { word: "Node.js", weight: 26, color: "#3ab795" },
+        { word: "数据工程师", weight: 30, color: "#0f7e6c" },
+        { word: "大数据开发", weight: 28, color: "#258f7a" },
+        { word: "测试工程师", weight: 44, color: "#9c4d9e" },
+        { word: "自动化测试", weight: 28, color: "#ac5fae" },
+        { word: "性能测试", weight: 22, color: "#b972bb" },
+        { word: "测试开发", weight: 26, color: "#bc7ec0" },
+        { word: "QA工程师", weight: 30, color: "#a358a5" },
+        { word: "运维工程师", weight: 42, color: "#b45f3a" },
+        { word: "DevOps 工程师", weight: 48, color: "#c96f42" },
+        { word: "SRE工程师", weight: 28, color: "#d67e4c" },
+        { word: "系统运维", weight: 26, color: "#ca7848" },
+        { word: "数据库运维", weight: 24, color: "#c68354" },
+        { word: "网络工程师", weight: 22, color: "#b76b3c" },
+        { word: "架构师", weight: 52, color: "#b45f3a" },
+        { word: "技术专家", weight: 32, color: "#c87a4a" },
+        { word: "解决方案架构", weight: 28, color: "#d98954" },
+        { word: "基础架构师", weight: 26, color: "#d48b4e" },
+        { word: "云架构师", weight: 28, color: "#d68044" },
+        { word: "前台", weight: 50, color: "#4f6d8f" },
+        { word: "中台", weight: 50, color: "#4f6d8f" },
+        { word: "后台", weight: 50, color: "#4f6d8f" },
+        { word: "业务中台", weight: 40, color: "#5e7e9e" },
+        { word: "数据中台", weight: 40, color: "#5e7e9e" },
+        { word: "技术中台", weight: 40, color: "#6b8aaa" },
+        { word: "后台开发", weight: 48, color: "#54728c" },
+        { word: "全栈工程师", weight: 36, color: "#548c6f" },
+        { word: "安全工程师", weight: 30, color: "#ac4e6b" },
+        { word: "DBA", weight: 36, color: "#ac4e6b" },
+        { word: "嵌入式工程师", weight: 22, color: "#9b6b43" },
+        { word: "算法工程师", weight: 34, color: "#5f8db0" },
+        { word: "机器学习", weight: 28, color: "#6d9bc2" },
+        { word: "数据分析师", weight: 32, color: "#4a86a8" },
+        { word: "项目经理", weight: 30, color: "#3f7193" },
+        { word: "Scrum Master", weight: 20, color: "#5482a3" },
+        { word: "技术经理", weight: 28, color: "#4f6d8f" },
+        { word: "业务分析师", weight: 24, color: "#6f8faf" },
+        { word: "交付工程师", weight: 22, color: "#af8a5e" },
+        { word: "技术支持", weight: 24, color: "#9d8062" },
+        { word: "实施工程师", weight: 20, color: "#b5946e" },
+        { word: "IT运维", weight: 26, color: "#b45f3a" },
+        { word: "监控运维", weight: 20, color: "#bc6e46" },
+        { word: "容器开发", weight: 24, color: "#489b8a" },
+        { word: "K8s工程师", weight: 26, color: "#2f9b84" },
+        { word: "DevOps架构", weight: 28, color: "#c96f42" },
+        { word: "React开发", weight: 26, color: "#d97706" },
+        { word: "Vue开发", weight: 26, color: "#e68a2e" },
+        { word: "Angular", weight: 18, color: "#e0953a" },
+        { word: "小程序开发", weight: 28, color: "#e68a2e" },
+        { word: "鸿蒙开发", weight: 18, color: "#f4a03b" },
+        { word: "Unity开发", weight: 20, color: "#c2823a" },
+        { word: "渗透测试", weight: 22, color: "#9c4d9e" },
+        { word: "安全运维", weight: 24, color: "#ac4e6b" },
+        { word: "微服务", weight: 30, color: "#0f7e6c" },
+        { word: "API开发", weight: 28, color: "#258f7a" }
+    ];
+
+    const colorMap = new Map();
+    wordsData.forEach(item => colorMap.set(item.word, item.color));
+
+    const canvasElem = document.getElementById('wordcloudCanvas');
+    const loadingTip = document.getElementById('loadingTip');
+
+    const options = {
+        list: wordsData.map(item => [item.word, item.weight]),
+        gridSize: 16,
+        weightFactor: function(w) {
+            return Math.pow(w / 12, 0.9) * 2.2;
+        },
+        fontFamily: "'Microsoft YaHei', 'PingFang SC', sans-serif",
+        fontWeight: 'bold',
+        color: function(word, weight, fontSize) {
+            return colorMap.get(word) || '#4f7f9f';
+        },
+        rotateRatio: 0.25,
+        minSize: 16,
+        backgroundColor: '#181824',
+        shape: 'circle',
+        ellipticity: 0.7,
+        clearCanvas: true,
+        drawOutOfBound: false,
+        shuffle: true
+    };
+
+    setTimeout(() => {
+        try {
+            WordCloud(canvasElem, options);
+            if (loadingTip) loadingTip.style.display = 'none';
+            console.log('✅ 词云绘制成功！共 ' + wordsData.length + ' 个词');
+        } catch (error) {
+            console.error('❌ 词云绘制失败:', error);
+            if (loadingTip) {
+                loadingTip.textContent = '绘制失败: ' + error.message;
+                loadingTip.style.color = '#ff6b6b';
+            }
+        }
+    }, 100);
+})();
+</script>
+</body>
+</html>
