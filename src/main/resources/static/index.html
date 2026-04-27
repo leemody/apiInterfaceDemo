@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户管理接口展示</title>
+    <!-- 引入 Vue 和 Element Plus -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css" />
+    <script src="https://unpkg.com/element-plus"></script>
+    <!-- 引入 Axios -->
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', '微软雅黑', Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f7fa;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .box-card {
+            margin-bottom: 20px;
+        }
+        .search-container {
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app" class="container">
+        <el-card class="box-card">
+            <template #header>
+                <div class="card-header">
+                    <span>用户管理系统 (API 演示)</span>
+                    <el-button type="primary" @click="showAddDialog">新增用户</el-button>
+                </div>
+            </template>
+
+            <div class="search-container">
+                <el-input
+                    v-model="searchKeyword"
+                    placeholder="请输入用户名关键字进行搜索"
+                    style="width: 300px"
+                    @keyup.enter="handleSearch"
+                    clearable
+                    @clear="fetchUsers">
+                </el-input>
+                <el-button type="primary" @click="handleSearch">搜索</el-button>
+                <el-button @click="fetchUsers">重置</el-button>
+            </div>
+
+            <el-table
+                :data="users"
+                style="width: 100%"
+                v-loading="loading"
+                border>
+                <el-table-column prop="id" label="ID" width="80"></el-table-column>
+                <el-table-column prop="username" label="用户名" width="150"></el-table-column>
+                <el-table-column prop="email" label="邮箱" width="250"></el-table-column>
+                <el-table-column prop="age" label="年龄" width="100"></el-table-column>
+                <el-table-column label="操作" fixed="right" min-width="150">
+                    <template #default="scope">
+                        <el-button size="small" @click="showEditDialog(scope.row)">编辑</el-button>
+                        <el-button size="small" type="danger" @click="handleDelete(scope.row)">删除</el-button>
+                        <el-button size="small" type="success" @click="handleView(scope.row)">详情</el-button>
+                    </template>
+                </el-table-column>
+            </el-table>
+        </el-card>
+
+        <!-- 添加/编辑用户弹窗 -->
+        <el-dialog
+            :title="dialogType === 'add' ? '新增用户' : '编辑用户'"
+            v-model="dialogVisible"
+            width="500px">
+            <el-form :model="currentUser" :rules="rules" ref="userForm" label-width="80px">
+                <el-form-item label="用户名" prop="username">
+                    <el-input v-model="currentUser.username" placeholder="请输入用户名"></el-input>
+                </el-form-item>
+                <el-form-item label="邮箱" prop="email">
+                    <el-input v-model="currentUser.email" placeholder="请输入邮箱"></el-input>
+                </el-form-item>
+                <el-form-item label="年龄" prop="age">
+                    <el-input-number v-model="currentUser.age" :min="1" :max="120"></el-input-number>
+                </el-form-item>
+            </el-form>
+            <template #footer>
+                <span class="dialog-footer">
+                    <el-button @click="dialogVisible = false">取消</el-button>
+                    <el-button type="primary" @click="handleSubmit" :loading="submitLoading">确定</el-button>
+                </span>
+            </template>
+        </el-dialog>
+
+        <!-- 用户详情弹窗 -->
+        <el-dialog title="用户详情" v-model="viewDialogVisible" width="400px">
+            <el-descriptions :column="1" border v-if="viewUser">
+                <el-descriptions-item label="ID">{{ viewUser.id }}</el-descriptions-item>
+                <el-descriptions-item label="用户名">{{ viewUser.username }}</el-descriptions-item>
+                <el-descriptions-item label="邮箱">{{ viewUser.email }}</el-descriptions-item>
+                <el-descriptions-item label="年龄">{{ viewUser.age }}</el-descriptions-item>
+            </el-descriptions>
+            <template #footer>
+                <span class="dialog-footer">
+                    <el-button type="primary" @click="viewDialogVisible = false">关闭</el-button>
+                </span>
+            </template>
+        </el-dialog>
+    </div>
+
+    <script>
+        const { createApp, ref, onMounted, reactive } = Vue;
+
+        // 配置 Axios 基础 URL
+        const api = axios.create({
+            baseURL: '/api/users',
+            timeout: 5000
+        });
+
+        // 响应拦截器处理
+        api.interceptors.response.use(
+            response => {
+                const res = response.data;
+                if (res.code === 200) {
+                    return res.data;
+                } else {
+                    ElementPlus.ElMessage.error(res.message || '请求失败');
+                    return Promise.reject(new Error(res.message || '请求失败'));
+                }
+            },
+            error => {
+                ElementPlus.ElMessage.error(error.message || '网络错误');
+                return Promise.reject(error);
+            }
+        );
+
+        const app = createApp({
+            setup() {
+                const users = ref([]);
+                const loading = ref(false);
+                const searchKeyword = ref('');
+
+                // 对话框相关
+                const dialogVisible = ref(false);
+                const dialogType = ref('add'); // 'add' 或 'edit'
+                const submitLoading = ref(false);
+                const userForm = ref(null);
+
+                // 详情对话框
+                const viewDialogVisible = ref(false);
+                const viewUser = ref(null);
+
+                const currentUser = reactive({
+                    id: null,
+                    username: '',
+                    email: '',
+                    age: null
+                });
+
+                const rules = {
+                    username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
+                    email: [
+                        { required: true, message: '请输入邮箱', trigger: 'blur' },
+                        { type: 'email', message: '请输入正确的邮箱格式', trigger: 'blur' }
+                    ],
+                    age: [{ required: true, message: '请输入年龄', trigger: 'blur' }]
+                };
+
+                // 获取所有用户
+                const fetchUsers = async () => {
+                    loading.value = true;
+                    try {
+                        users.value = await api.get('');
+                    } catch (error) {
+                        console.error('获取用户失败:', error);
+                    } finally {
+                        loading.value = false;
+                    }
+                };
+
+                // 搜索用户
+                const handleSearch = async () => {
+                    if (!searchKeyword.value.trim()) {
+                        return fetchUsers();
+                    }
+                    loading.value = true;
+                    try {
+                        users.value = await api.get(`/search?keyword=${encodeURIComponent(searchKeyword.value)}`);
+                    } catch (error) {
+                        console.error('搜索用户失败:', error);
+                    } finally {
+                        loading.value = false;
+                    }
+                };
+
+                // 显示添加对话框
+                const showAddDialog = () => {
+                    dialogType.value = 'add';
+                    Object.assign(currentUser, { id: null, username: '', email: '', age: 18 });
+                    dialogVisible.value = true;
+                    if (userForm.value) {
+                        userForm.value.clearValidate();
+                    }
+                };
+
+                // 显示编辑对话框
+                const showEditDialog = (row) => {
+                    dialogType.value = 'edit';
+                    Object.assign(currentUser, row);
+                    dialogVisible.value = true;
+                };
+
+                // 提交表单 (新增或编辑)
+                const handleSubmit = async () => {
+                    if (!userForm.value) return;
+
+                    await userForm.value.validate(async (valid) => {
+                        if (valid) {
+                            submitLoading.value = true;
+                            try {
+                                if (dialogType.value === 'add') {
+                                    await api.post('', currentUser);
+                                    ElementPlus.ElMessage.success('添加成功');
+                                } else {
+                                    await api.put(`/${currentUser.id}`, currentUser);
+                                    ElementPlus.ElMessage.success('更新成功');
+                                }
+                                dialogVisible.value = false;
+                                fetchUsers();
+                            } catch (error) {
+                                console.error('提交失败:', error);
+                            } finally {
+                                submitLoading.value = false;
+                            }
+                        }
+                    });
+                };
+
+                // 处理删除
+                const handleDelete = (row) => {
+                    ElementPlus.ElMessageBox.confirm(
+                        `确定要删除用户 "${row.username}" 吗？`,
+                        '警告',
+                        {
+                            confirmButtonText: '确定',
+                            cancelButtonText: '取消',
+                            type: 'warning',
+                        }
+                    ).then(async () => {
+                        try {
+                            await api.delete(`/${row.id}`);
+                            ElementPlus.ElMessage.success('删除成功');
+                            fetchUsers();
+                        } catch (error) {
+                            console.error('删除失败:', error);
+                        }
+                    }).catch(() => {});
+                };
+
+                // 处理查看详情 (根据 ID 查询)
+                const handleView = async (row) => {
+                    try {
+                        // 演示根据 ID 获取数据的接口
+                        const data = await api.get(`/${row.id}`);
+                        viewUser.value = data;
+                        viewDialogVisible.value = true;
+                    } catch(error) {
+                        console.error('获取详情失败', error);
+                    }
+                };
+
+                onMounted(() => {
+                    fetchUsers();
+                });
+
+                return {
+                    users,
+                    loading,
+                    searchKeyword,
+                    dialogVisible,
+                    dialogType,
+                    submitLoading,
+                    userForm,
+                    currentUser,
+                    rules,
+                    viewDialogVisible,
+                    viewUser,
+                    fetchUsers,
+                    handleSearch,
+                    showAddDialog,
+                    showEditDialog,
+                    handleSubmit,
+                    handleDelete,
+                    handleView
+                };
+            }
+        });
+
+        app.use(ElementPlus);
+        app.mount('#app');
+    </script>
+</body>
+</html>

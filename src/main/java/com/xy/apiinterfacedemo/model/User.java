@@ -18,4 +18,7 @@ public class User {
     
     @Schema(description = "年龄", example = "25")
     private Integer age;
+
+    @Schema(description = "班级", example = "25")
+    private String classL;
 }
